@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resona — Mobile</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      background: radial-gradient(120% 90% at 50% 0%, #3a3430 0%, #211d18 60%, #181410 100%);
+      font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+      min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 26px; padding: 40px 20px;
+    }
+    .cap { color: #d9cfc2; text-align: center; }
+    .cap h1 { font-size: 19px; font-weight: 800; margin: 0 0 4px; letter-spacing: -.01em; }
+    .cap p { font-size: 13.5px; margin: 0; color: #a99e8f; }
+    .phone {
+      position: relative; width: 393px; height: 852px; flex-shrink: 0;
+      background: #0a0a0a; border-radius: 56px; padding: 12px;
+      box-shadow: 0 0 0 2px #2a2a2a, 0 40px 90px -20px rgba(0,0,0,.7), inset 0 0 0 1px rgba(255,255,255,.06);
+    }
+    .screen { position: relative; width: 100%; height: 100%; border-radius: 44px; overflow: hidden; background: #FAF7F2; }
+    .screen iframe { width: 100%; height: 100%; border: 0; display: block; }
+    .notch {
+      position: absolute; top: 11px; left: 50%; transform: translateX(-50%);
+      width: 122px; height: 34px; background: #0a0a0a; border-radius: 20px; z-index: 10; pointer-events: none;
+    }
+    @media (max-width: 460px) {
+      body { padding: 0; }
+      .cap { display: none; }
+      .phone { width: 100vw; height: 100vh; border-radius: 0; padding: 0; box-shadow: none; }
+      .screen { border-radius: 0; }
+      .notch { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="cap">
+    <h1>Resona en mobile</h1>
+    <p>Misma app, layout adaptado. Tocá y navegá como en un teléfono real.</p>
+  </div>
+  <div class="phone">
+    <div class="notch"></div>
+    <div class="screen"><iframe src="Resona.html" title="Resona mobile"></iframe></div>
+  </div>
+</body>
+</html>
