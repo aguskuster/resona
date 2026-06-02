@@ -47,10 +47,11 @@ function AuthRoute() {
 
 function OnboardingRoute() {
   useScrollTopOnRouteChange();
-  const { lang, setLang, user, patchUser } = useStore();
+  const { lang, setLang, user, loading, patchUser } = useStore();
   const nav = useNavigate();
   const t = RESONA_I18N[lang];
 
+  if (loading) return null;
   if (!user) return <Navigate to="/login" replace />;
 
   return (
@@ -146,11 +147,12 @@ function NewMeetingRoute() {
 
 function FichaRoute() {
   const { id } = useParams();
-  const { lang, user, meetings, patchMeeting, removeMeeting } = useStore();
+  const { lang, user, loading, meetings, patchMeeting, removeMeeting } = useStore();
   const nav = useNavigate();
   const t = RESONA_I18N[lang];
   const active = meetings.find((m) => m.id === id);
 
+  if (loading) return null;
   if (!user) return <Navigate to="/login" replace />;
   if (!active) return <Navigate to="/meetings" replace />;
 
@@ -174,10 +176,11 @@ function FichaRoute() {
 }
 
 function SettingsRoute() {
-  const { lang, user, patchUser, logout } = useStore();
+  const { lang, user, loading, patchUser, logout } = useStore();
   const nav = useNavigate();
   const t = RESONA_I18N[lang];
 
+  if (loading) return null;
   if (!user) return <Navigate to="/login" replace />;
 
   return (
