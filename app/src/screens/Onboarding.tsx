@@ -11,6 +11,7 @@ import { LangToggle } from './LangToggle';
 import { MicRecorder } from './MicRecorder';
 import type { Lang, User, UserProfile } from '../types';
 import type { Strings } from '../i18n';
+import { supabase } from '../lib/supabase';
 
 export function Onboarding({
   t,
@@ -28,7 +29,40 @@ export function Onboarding({
   const [method, setMethod] = useState<'write' | 'record'>('write');
   const [role, setRole] = useState('');
   const [about, setAbout] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const canFinish = role.trim() && about.trim();
+
+  const handleDone = async () => {
+    if (!canFinish || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const { data: authData } = await supabase.auth.getUser();
+      const authUser = authData?.user;
+      if (!authUser) {
+        setError(t.errAuthGeneric);
+        setBusy(false);
+        return;
+      }
+      const { error: upsertError } = await supabase.from('profiles').upsert({
+        id: authUser.id,
+        name: user.name,
+        role,
+        about,
+        lang,
+      });
+      if (upsertError) {
+        setError(t.errAuthGeneric);
+        setBusy(false);
+        return;
+      }
+      onDone({ role, about });
+    } catch {
+      setError(t.errAuthGeneric);
+      setBusy(false);
+    }
+  };
 
   return (
     <div className="scene" style={{ background: 'var(--bg)' }}>
@@ -129,15 +163,21 @@ export function Onboarding({
         </Card>
 
         <div
-          className="row"
-          style={{ marginTop: 24, justifyContent: 'flex-end' }}
+          className="col"
+          style={{ marginTop: 24, alignItems: 'flex-end', gap: 8 }}
         >
+          {error && (
+            <p className="muted" style={{ color: 'var(--danger)', margin: 0, fontSize: 14 }}>
+              {error}
+            </p>
+          )}
           <Button
             variant="primary"
             iconRight="arrowright"
-            disabled={!canFinish}
-            onClick={() => onDone({ role, about })}
+            disabled={!canFinish || busy}
+            onClick={handleDone}
           >
+            {busy ? <Icon name="loader" className="spin" /> : null}
             {t.obFinish}
           </Button>
         </div>

@@ -10,6 +10,8 @@ import {
 import { MicRecorder } from './MicRecorder';
 import type { Lang, User } from '../types';
 import type { Strings } from '../i18n';
+import { supabase } from '../lib/supabase';
+import { localizedAuthError } from '../lib/auth-errors';
 
 export function Settings({
   t,
@@ -32,6 +34,97 @@ export function Settings({
   const [about, setAbout] = useState(user.profile?.about || '');
   const [reRecord, setReRecord] = useState(false);
   const [pw, setPw] = useState({ cur: '', next: '' });
+
+  const [busyPersonal, setBusyPersonal] = useState(false);
+  const [busyProfile, setBusyProfile] = useState(false);
+  const [busyPw, setBusyPw] = useState(false);
+
+  const savePersonal = async () => {
+    if (busyPersonal) return;
+    setBusyPersonal(true);
+    try {
+      const { data: authData } = await supabase.auth.getUser();
+      const authUser = authData?.user;
+      if (!authUser) {
+        toast(t.errAuthGeneric);
+        setBusyPersonal(false);
+        return;
+      }
+      // If email changed, update auth email
+      if (email !== user.email) {
+        const { error: emailError } = await supabase.auth.updateUser({ email });
+        if (emailError) {
+          toast(t.errAuthGeneric);
+          setBusyPersonal(false);
+          return;
+        }
+      }
+      // Always update name in profiles
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .update({ name })
+        .eq('id', authUser.id);
+      if (profileError) {
+        toast(t.errAuthGeneric);
+        setBusyPersonal(false);
+        return;
+      }
+      onUpdateUser({ name, email });
+      toast(t.accountUpdated);
+    } catch {
+      toast(t.errAuthGeneric);
+    } finally {
+      setBusyPersonal(false);
+    }
+  };
+
+  const saveProfile = async () => {
+    if (busyProfile) return;
+    setBusyProfile(true);
+    try {
+      const { data: authData } = await supabase.auth.getUser();
+      const authUser = authData?.user;
+      if (!authUser) {
+        toast(t.errAuthGeneric);
+        setBusyProfile(false);
+        return;
+      }
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .update({ role, about })
+        .eq('id', authUser.id);
+      if (profileError) {
+        toast(t.errAuthGeneric);
+        setBusyProfile(false);
+        return;
+      }
+      onUpdateUser({ profile: { role, about } });
+      toast(t.profileUpdated);
+    } catch {
+      toast(t.errAuthGeneric);
+    } finally {
+      setBusyProfile(false);
+    }
+  };
+
+  const savePassword = async () => {
+    if (busyPw) return;
+    setBusyPw(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: pw.next });
+      if (error) {
+        toast(localizedAuthError(error, t));
+        setBusyPw(false);
+        return;
+      }
+      setPw({ cur: '', next: '' });
+      toast(t.pwUpdated);
+    } catch {
+      toast(t.errAuthGeneric);
+    } finally {
+      setBusyPw(false);
+    }
+  };
 
   return (
     <div className="main" style={{ maxWidth: 720 }}>
@@ -77,11 +170,10 @@ export function Settings({
           >
             <Button
               variant="primary"
-              onClick={() => {
-                onUpdateUser({ name, email });
-                toast(t.accountUpdated);
-              }}
+              disabled={busyPersonal}
+              onClick={savePersonal}
             >
+              {busyPersonal ? <Icon name="loader" className="spin" /> : null}
               {t.save}
             </Button>
           </div>
@@ -142,11 +234,10 @@ export function Settings({
           >
             <Button
               variant="primary"
-              onClick={() => {
-                onUpdateUser({ profile: { role, about } });
-                toast(t.profileUpdated);
-              }}
+              disabled={busyProfile}
+              onClick={saveProfile}
             >
+              {busyProfile ? <Icon name="loader" className="spin" /> : null}
               {t.save}
             </Button>
           </div>
@@ -178,12 +269,10 @@ export function Settings({
           >
             <Button
               variant="primary"
-              disabled={!pw.cur || pw.next.length < 8}
-              onClick={() => {
-                setPw({ cur: '', next: '' });
-                toast(t.pwUpdated);
-              }}
+              disabled={!pw.cur || pw.next.length < 8 || busyPw}
+              onClick={savePassword}
             >
+              {busyPw ? <Icon name="loader" className="spin" /> : null}
               {t.changePw}
             </Button>
           </div>
