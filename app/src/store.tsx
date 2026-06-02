@@ -159,7 +159,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setLoading(false);
 
       const { data: sub } = supabase.auth.onAuthStateChange(
-        async (_event, s) => {
+        async (event, s) => {
+          // Ignore TOKEN_REFRESHED / USER_UPDATED — they fire ~every 55 min
+          // and would needlessly re-fetch profile + all meetings, plus
+          // leave the realtime channel down during the round-trip.
+          if (event !== 'SIGNED_IN' && event !== 'SIGNED_OUT') return;
+
           channelCleanup();
           channelCleanup = () => {};
           if (s) {

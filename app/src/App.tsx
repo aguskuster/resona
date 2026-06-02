@@ -198,7 +198,8 @@ function SettingsRoute() {
 }
 
 function RootRedirect() {
-  const { user } = useStore();
+  const { user, loading } = useStore();
+  if (loading) return null;
   return <Navigate to={user ? '/meetings' : '/login'} replace />;
 }
 
