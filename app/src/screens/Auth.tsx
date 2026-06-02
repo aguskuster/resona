@@ -13,6 +13,7 @@ import type { Lang } from '../types';
 import type { Strings } from '../i18n';
 import { supabase } from '../lib/supabase';
 import { localizedAuthError } from '../lib/auth-errors';
+import { seedDemoMeetings } from '../lib/seedDemo';
 
 interface AuthedPayload {
   name: string;
@@ -167,6 +168,10 @@ export function AuthScreen({
           setErr({ [isEmailError ? 'email' : 'pw']: localizedAuthError(error, t) });
           return;
         }
+        if (data.user?.id) {
+          await seedDemoMeetings(data.user.id);
+        }
+        if (!mounted.current) return;
         onAuthed({
           name: f.name || data.user?.user_metadata?.name || f.email.split('@')[0],
           email: f.email,
