@@ -7,13 +7,16 @@ import {
   MiniWaveLong,
   Waveform,
 } from '../ui';
-import type { Lang, Meeting } from '../types';
+import type { Lang } from '../types';
 import type { Strings } from '../i18n';
-import { fmtDuration, todayISO } from '../utils';
+import { fmtDuration } from '../utils';
+import { supabase } from '../lib/supabase';
+import { uploadAudio, readDuration } from '../lib/audio-upload';
 
 const PROC_STEPS = ['nmStep1', 'nmStep2', 'nmStep3', 'nmStep4'] as const;
 
 interface PickedFile {
+  raw: File;
   name: string;
   size: number;
   durSecs: number;
@@ -21,14 +24,14 @@ interface PickedFile {
 
 export function NewMeeting({
   t,
-  lang,
+  lang: _lang,
   onCancel,
   onDone,
 }: {
   t: Strings;
   lang: Lang;
   onCancel: () => void;
-  onDone: (m: Meeting) => void;
+  onDone: (m: { id: string }) => void;
 }) {
   const [file, setFile] = useState<PickedFile | null>(null);
   const [ctx, setCtx] = useState('');
@@ -38,117 +41,91 @@ export function NewMeeting({
   );
   const [step, setStep] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  // Hold the realtime channel so we can clean up on unmount or cancel
+  const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
 
   useEffect(
     () => () => {
-      timers.current.forEach(clearTimeout);
+      if (channelRef.current) {
+        supabase.removeChannel(channelRef.current);
+        channelRef.current = null;
+      }
     },
     [],
   );
 
-  const pick = (fl: File | { name?: string; size?: number } | null) => {
+  const pick = async (fl: File | null) => {
     if (!fl) return;
-    const secs = 600 + Math.floor(Math.random() * 2400);
-    setFile({
-      name: fl.name || 'reunion.mp3',
-      size: fl.size || 4.2 * 1024 * 1024,
-      durSecs: secs,
-    });
+    const durSecs = await readDuration(fl).catch(() => 0);
+    setFile({ raw: fl, name: fl.name, size: fl.size, durSecs });
   };
 
   const fakeSize = (b: number) => (b / 1024 / 1024).toFixed(1) + ' MB';
 
-  const buildMeeting = (): Meeting => {
-    // Real UUID — Postgres schema requires `id uuid`, and meetingToRow passes it through.
-    const id = crypto.randomUUID();
-    const durSecs = file?.durSecs ?? 1800;
-    return {
-      id,
-      sentiment: 'pos',
-      isNew: true,
-      loaded: todayISO(),
-      meetingDate: todayISO(),
-      duration: fmtDuration(durSecs),
-      durSecs,
-      client: {
-        name: 'Sofía Iturbe',
-        company: 'Helia Comercio',
-        role: lang === 'es' ? 'Jefa de Compras' : 'Head of Procurement',
-        email: 'sofia@helia.com',
-        phone: '',
-      },
-      tags: {
-        es: ['cliente-nuevo', 'e-commerce', 'demo'],
-        en: ['new-client', 'e-commerce', 'demo'],
-      },
-      title: {
-        es: 'Reunión con Sofía Iturbe — Helia Comercio',
-        en: 'Meeting with Sofía Iturbe — Helia Comercio',
-      },
-      summary: {
-        es:
-          'Demo con Helia, un e-commerce de productos para el hogar. Sofía quiere centralizar las minutas de proveedores y dejar de pasar todo a mano. Buena recepción del flujo de subir audio y exportar la ficha. Pidió una prueba con su equipo de compras.',
-        en:
-          'Demo with Helia, a home-goods e-commerce. Sofía wants to centralize supplier minutes and stop transcribing by hand. Great reception to the upload-and-export flow. She asked for a trial with her procurement team.',
-      },
-      keyPoints: {
-        es: [
-          'E-commerce de hogar, varias reuniones con proveedores por semana.',
-          'Hoy toman notas a mano y se pierden detalles.',
-          'Interesada en exportar a Excel para su seguimiento.',
-          'Quiere una prueba con 3 personas de compras.',
-        ],
-        en: [
-          'Home-goods e-commerce, several supplier meetings per week.',
-          'Today they take notes by hand and lose details.',
-          'Interested in exporting to Excel for their tracking.',
-          'Wants a trial with 3 procurement people.',
-        ],
-      },
-      nextSteps: {
-        es: [
-          { t: 'Habilitar prueba para el equipo de compras', done: false },
-          { t: 'Enviar plantilla de export a Excel', done: false },
-        ],
-        en: [
-          { t: 'Enable trial for the procurement team', done: false },
-          { t: 'Send Excel export template', done: false },
-        ],
-      },
-      transcript: {
-        es: [
-          [
-            'Sofía',
-            'Tenemos muchas reuniones con proveedores y se nos escapan cosas.',
-          ],
-          ['Vos', 'Subís el audio y te queda todo ordenado y exportable.'],
-          ['Sofía', 'Probémoslo con el equipo.'],
-        ],
-        en: [
-          ['Sofía', 'We have lots of supplier meetings and things slip through.'],
-          [
-            'You',
-            "You upload the audio and everything's organized and exportable.",
-          ],
-          ['Sofía', "Let's try it with the team."],
-        ],
-      },
-    };
-  };
+  const process = async () => {
+    if (!file) return;
 
-  const process = () => {
     setPhase('processing');
     setStep(0);
-    timers.current.forEach(clearTimeout);
-    timers.current = [];
-    const durations = [1400, 1300, 1300, 1100];
-    let acc = 0;
-    durations.forEach((d, i) => {
-      acc += d;
-      timers.current.push(setTimeout(() => setStep(i + 1), acc));
-    });
-    timers.current.push(setTimeout(() => onDone(buildMeeting()), acc + 600));
+
+    // Clean up any existing channel before starting a new one
+    if (channelRef.current) {
+      supabase.removeChannel(channelRef.current);
+      channelRef.current = null;
+    }
+
+    try {
+      const { data: authData } = await supabase.auth.getUser();
+      const authUser = authData?.user;
+      if (!authUser?.id) throw new Error('Not authenticated');
+
+      const { path, durSecs } = await uploadAudio(file.raw, authUser.id);
+
+      const { data: row, error } = await supabase
+        .from('meetings')
+        .insert({
+          owner: authUser.id,
+          audio_path: path,
+          duration_secs: durSecs,
+          duration: fmtDuration(durSecs),
+          context: ctx,
+          status: 'pending',
+          status_step: 0,
+          is_new: true,
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      setStep(row.status_step ?? 0);
+
+      const channel = supabase
+        .channel(`meeting-status:${row.id}`)
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'meetings',
+            filter: `id=eq.${row.id}`,
+          },
+          (payload) => {
+            const updated = payload.new as { status: string; status_step: number };
+            setStep(updated.status_step);
+            if (updated.status === 'done') {
+              onDone({ id: row.id });
+            } else if (updated.status === 'error') {
+              setPhase('error');
+            }
+          },
+        )
+        .subscribe();
+
+      channelRef.current = channel;
+    } catch {
+      setPhase('error');
+    }
   };
 
   if (phase === 'processing') {
@@ -229,7 +206,7 @@ export function NewMeeting({
             </p>
           </div>
           <div className="row" style={{ gap: 10 }}>
-            <Button variant="primary" icon="refresh" onClick={process}>
+            <Button variant="primary" icon="refresh" onClick={() => void process()}>
               {t.nmRetry}
             </Button>
             <Button variant="ghost" onClick={() => setPhase('upload')}>
@@ -262,7 +239,7 @@ export function NewMeeting({
         type="file"
         accept="audio/*"
         style={{ display: 'none' }}
-        onChange={(e) => pick(e.target.files?.[0] || null)}
+        onChange={(e) => void pick(e.target.files?.[0] ?? null)}
       />
 
       {!file ? (
@@ -277,7 +254,8 @@ export function NewMeeting({
           onDrop={(e) => {
             e.preventDefault();
             setDrag(false);
-            pick(e.dataTransfer.files[0] || { name: 'reunion-cliente.mp3' });
+            const dropped = e.dataTransfer.files[0];
+            if (dropped) void pick(dropped);
           }}
         >
           <div className="dz-ic">
@@ -340,7 +318,7 @@ export function NewMeeting({
             >
               <Icon name="micoff" size={16} /> {t.nmRecordSoon}
             </span>
-            <Button variant="primary" icon="sparkle" onClick={process}>
+            <Button variant="primary" icon="sparkle" onClick={() => void process()}>
               {t.nmProcess}
             </Button>
           </div>

@@ -136,7 +136,7 @@ function DashboardRoute() {
 }
 
 function NewMeetingRoute() {
-  const { lang, addMeeting } = useStore();
+  const { lang } = useStore();
   const nav = useNavigate();
   const t = RESONA_I18N[lang];
 
@@ -146,10 +146,7 @@ function NewMeetingRoute() {
         t={t}
         lang={lang}
         onCancel={() => nav('/meetings')}
-        onDone={async (m) => {
-          const inserted = await addMeeting(m);
-          nav(`/meetings/${inserted.id}`, { replace: true });
-        }}
+        onDone={({ id }) => nav(`/meetings/${id}`, { replace: true })}
       />
     </Shell>
   );
