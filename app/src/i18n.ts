@@ -51,6 +51,12 @@ export interface Strings {
   errPwShort: string;
   errPwMatch: string;
   errPwReq: string;
+  errAuthInvalidCredentials: string;
+  errAuthUserExists: string;
+  errAuthRateLimit: string;
+  errAuthWeakPassword: string;
+  errAuthEmailNotConfirmed: string;
+  errAuthGeneric: string;
 
   obWelcome: string;
   obTitle: string;
@@ -207,6 +213,12 @@ export const RESONA_I18N: Record<Lang, Strings> = {
     errPwShort: 'Usá al menos 8 caracteres',
     errPwMatch: 'Las contraseñas no coinciden',
     errPwReq: 'Ingresá tu contraseña',
+    errAuthInvalidCredentials: 'Email o contraseña incorrectos',
+    errAuthUserExists: 'Ya hay una cuenta con ese email',
+    errAuthRateLimit: 'Demasiados intentos. Esperá un minuto.',
+    errAuthWeakPassword: 'La contraseña es muy débil',
+    errAuthEmailNotConfirmed: 'Confirmá tu email antes de entrar',
+    errAuthGeneric: 'Algo salió mal. Intentá de nuevo.',
 
     obWelcome: 'Bienvenido a Resona',
     obTitle: '¿Quién sos?',
@@ -371,6 +383,12 @@ export const RESONA_I18N: Record<Lang, Strings> = {
     errPwShort: 'Use at least 8 characters',
     errPwMatch: "Passwords don't match",
     errPwReq: 'Enter your password',
+    errAuthInvalidCredentials: 'Wrong email or password',
+    errAuthUserExists: 'An account with that email already exists',
+    errAuthRateLimit: 'Too many attempts. Wait a minute.',
+    errAuthWeakPassword: 'Password is too weak',
+    errAuthEmailNotConfirmed: 'Confirm your email before signing in',
+    errAuthGeneric: 'Something went wrong. Try again.',
 
     obWelcome: 'Welcome to Resona',
     obTitle: 'Who are you?',

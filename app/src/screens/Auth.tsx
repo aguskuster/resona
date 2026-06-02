@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, useRef, useEffect, type FormEvent } from 'react';
 import {
   Card,
   Field,
@@ -12,6 +12,19 @@ import { pwScore, validEmail } from '../utils';
 import type { Lang } from '../types';
 import type { Strings } from '../i18n';
 import { supabase } from '../lib/supabase';
+
+function localizedAuthError(error: { code?: string; message: string }, t: Strings): string {
+  switch (error.code) {
+    case 'invalid_credentials': return t.errAuthInvalidCredentials;
+    case 'user_already_exists':
+    case 'email_exists': return t.errAuthUserExists;
+    case 'over_email_send_rate_limit':
+    case 'over_request_rate_limit': return t.errAuthRateLimit;
+    case 'weak_password': return t.errAuthWeakPassword;
+    case 'email_not_confirmed': return t.errAuthEmailNotConfirmed;
+    default: return t.errAuthGeneric;
+  }
+}
 
 interface AuthedPayload {
   name: string;
@@ -101,6 +114,9 @@ export function AuthScreen({
   const [err, setErr] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
+  const mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false; }, []);
+
   const set =
     (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) =>
       setF((s) => ({ ...s, [k]: e.target.value }));
@@ -121,9 +137,10 @@ export function AuthScreen({
     try {
       if (mode === 'recover') {
         const { error } = await supabase.auth.resetPasswordForEmail(f.email);
+        if (!mounted.current) return;
         setBusy(false);
         if (error) {
-          setErr({ email: error.message });
+          setErr({ email: localizedAuthError(error, t) });
           return;
         }
         setMode('sent');
@@ -135,9 +152,10 @@ export function AuthScreen({
           email: f.email,
           password: f.pw,
         });
+        if (!mounted.current) return;
         setBusy(false);
         if (error) {
-          setErr({ pw: error.message });
+          setErr({ pw: localizedAuthError(error, t) });
           return;
         }
         onAuthed({
@@ -154,12 +172,11 @@ export function AuthScreen({
           password: f.pw,
           options: { data: { name: f.name } },
         });
+        if (!mounted.current) return;
         setBusy(false);
         if (error) {
-          const isEmailError =
-            error.message.toLowerCase().includes('already') ||
-            error.message.toLowerCase().includes('email');
-          setErr({ [isEmailError ? 'email' : 'pw']: error.message });
+          const isEmailError = error.code === 'user_already_exists' || error.code === 'email_exists';
+          setErr({ [isEmailError ? 'email' : 'pw']: localizedAuthError(error, t) });
           return;
         }
         onAuthed({
@@ -170,8 +187,9 @@ export function AuthScreen({
         return;
       }
     } catch (err) {
+      if (!mounted.current) return;
       setBusy(false);
-      setErr({ pw: err instanceof Error ? err.message : 'Unexpected error' });
+      setErr({ [mode === 'recover' ? 'email' : 'pw']: t.errAuthGeneric });
     }
   };
 

@@ -1,8 +1,8 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi, beforeEach, describe, it, expect } from 'vitest';
 import { AuthScreen } from './Auth';
-import type { Strings } from '../i18n';
+import { RESONA_I18N } from '../i18n';
 
 // Mock the supabase module
 vi.mock('../lib/supabase', () => ({
@@ -19,150 +19,17 @@ vi.mock('../lib/supabase', () => ({
 // Import after mock so we get the mocked version
 import { supabase } from '../lib/supabase';
 
+const t = RESONA_I18N.es;
+
 const mockOnAuthed = vi.fn();
 
-// Minimal t object with all keys used by AuthScreen
-const t: Strings = {
-  appName: 'Resona',
-  tagline: 'Tagline',
-  continue: 'Continue',
-  save: 'Save',
-  saved: 'Saved',
-  cancel: 'Cancel',
-  delete: 'Delete',
-  edit: 'Edit',
-  copy: 'Copy',
-  copied: 'Copied',
-  back: 'Back',
-  or: 'or',
-  optional: 'optional',
-  today: 'Today',
-  signIn: 'Iniciar sesión',
-  signUp: 'Crear cuenta',
-  welcomeBack: 'Welcome back',
-  welcomeBackSub: 'Sign in to continue',
-  createAccount: 'Create account',
-  createAccountSub: 'Join Resona',
-  name: 'Name',
-  namePh: 'Your name',
-  email: 'Email',
-  emailPh: 'you@example.com',
-  password: 'Password',
-  passwordPh: 'At least 8 characters',
-  confirmPw: 'Confirm password',
-  confirmPwPh: 'Repeat password',
-  forgotPw: 'Forgot password?',
-  noAccount: "Don't have an account?",
-  haveAccount: 'Already have an account?',
-  continueGoogle: 'Continue with Google',
-  rememberPw: 'Back to sign in',
-  recover: 'Recover password',
-  recoverSub: 'We will send you a link',
-  sendLink: 'Send link',
-  checkInbox: 'Check your inbox',
-  checkInboxSub: 'We sent a link to your email.',
-  pwWeak: 'Weak',
-  pwOk: 'Ok',
-  pwGood: 'Good',
-  pwStrong: 'Strong',
-  errEmail: 'Enter a valid email',
-  errName: "What's your name?",
-  errPwShort: 'Use at least 8 characters',
-  errPwMatch: "Passwords don't match",
-  errPwReq: 'Enter your password',
-  obWelcome: 'Welcome',
-  obTitle: 'Let\'s set up',
-  obSub: 'Setup subtitle',
-  obWrite: 'Write',
-  obWriteSub: 'Write subtitle',
-  obRecord: 'Record',
-  obRecordSub: 'Record subtitle',
-  obRole: 'Role',
-  obRolePh: 'Your role',
-  obAbout: 'About',
-  obAboutPh: 'About placeholder',
-  obRecPrompt: 'Rec prompt',
-  obRecording: 'Recording',
-  obTranscribing: 'Transcribing',
-  obTranscribed: 'Transcribed',
-  obTapToStart: 'Tap to start',
-  obTapToStop: 'Tap to stop',
-  obFinish: 'Finish',
-  obStep: 'Step',
-  myMeetings: 'My meetings',
-  meetingsCount: (n: number) => `${n} meetings`,
-  newMeeting: 'New meeting',
-  searchPh: 'Search',
-  allTags: 'All tags',
-  filterDate: 'Filter by date',
-  sortRecent: 'Most recent',
-  emptyTitle: 'No meetings',
-  emptySub: 'No meetings subtitle',
-  emptyCta: 'New meeting',
-  noResults: 'No results',
-  clearFilters: 'Clear filters',
-  nmTitle: 'New meeting',
-  nmSub: 'New meeting sub',
-  nmDrop: 'Drop',
-  nmDropSub: 'Drop sub',
-  nmContext: 'Context',
-  nmContextPh: 'Context placeholder',
-  nmContextHint: 'Context hint',
-  nmProcess: 'Process',
-  nmReplace: 'Replace',
-  nmProcessing: 'Processing',
-  nmProcessingSub: 'Processing sub',
-  nmStep1: 'Step 1',
-  nmStep2: 'Step 2',
-  nmStep3: 'Step 3',
-  nmStep4: 'Step 4',
-  summary: 'Summary',
-  keyPoints: 'Key points',
-  clientData: 'Client data',
-  summarySection: 'Summary',
-  keyPointsSection: 'Key points',
-  clientDataSection: 'Client data',
-  speakers: 'Speakers',
-  duration: 'Duration',
-  transcript: 'Transcript',
-  noTranscript: 'No transcript',
-  copyTranscript: 'Copy transcript',
-  meeting: 'Meeting',
-  meetingDate: 'Meeting date',
-  tags: 'Tags',
-  addTag: 'Add tag',
-  tagPh: 'Tag name',
-  deleteConfirm: 'Delete?',
-  deleteConfirmSub: 'This action cannot be undone.',
-  settingsTitle: 'Settings',
-  settingsSub: 'Settings subtitle',
-  profileTitle: 'Profile',
-  profileName: 'Name',
-  profileEmail: 'Email',
-  profileRole: 'Role',
-  profileAbout: 'About',
-  profileSave: 'Save profile',
-  langTitle: 'Language',
-  themeTitle: 'Theme',
-  themeDark: 'Dark',
-  themeLight: 'Light',
-  themeAuto: 'Auto',
-  signOut: 'Sign out',
-  signOutConfirm: 'Sign out?',
-  signOutConfirmSub: 'You will be signed out.',
-  dangerZone: 'Danger zone',
-  deleteAccount: 'Delete account',
-  deleteAccountConfirm: 'Delete account?',
-  deleteAccountConfirmSub: 'This cannot be undone.',
-} as unknown as Strings;
-
-function renderAuthScreen() {
+function renderAuthScreen({ onAuthed = mockOnAuthed }: { onAuthed?: (p: { name: string; email: string; isNew: boolean }) => void } = {}) {
   return render(
     <AuthScreen
       t={t}
-      lang="en"
+      lang="es"
       setLang={vi.fn()}
-      onAuthed={mockOnAuthed}
+      onAuthed={onAuthed}
     />
   );
 }
@@ -203,7 +70,7 @@ describe('AuthScreen – login', () => {
     const user = userEvent.setup();
     (supabase.auth.signInWithPassword as ReturnType<typeof vi.fn>).mockResolvedValue({
       data: { user: null, session: null },
-      error: { message: 'Invalid login credentials' },
+      error: { code: 'invalid_credentials', message: 'Invalid login credentials' },
     });
 
     renderAuthScreen();
@@ -213,7 +80,7 @@ describe('AuthScreen – login', () => {
     await user.click(screen.getByRole('button', { name: t.signIn }));
 
     await waitFor(() => {
-      expect(screen.getByText('Invalid login credentials')).toBeInTheDocument();
+      expect(screen.getByText(t.errAuthInvalidCredentials)).toBeInTheDocument();
     });
 
     expect(mockOnAuthed).not.toHaveBeenCalled();
@@ -252,6 +119,31 @@ describe('AuthScreen – register', () => {
         isNew: true,
       });
     });
+  });
+
+  it('register_shows_localized_error_when_user_already_exists', async () => {
+    vi.mocked(supabase.auth.signUp).mockResolvedValue({
+      data: { user: null, session: null },
+      error: { code: 'user_already_exists', message: 'User already registered', status: 422, name: 'AuthApiError' },
+    } as any);
+
+    const onAuthed = vi.fn();
+    renderAuthScreen({ onAuthed });
+    // switch to register
+    fireEvent.click(screen.getByText(t.signUp));
+    // fill and submit
+    fireEvent.change(screen.getByPlaceholderText(t.namePh), { target: { value: 'Jane Doe' } });
+    fireEvent.change(screen.getByPlaceholderText(t.emailPh), { target: { value: 'jane@example.com' } });
+    // password fields — both required
+    fireEvent.change(screen.getByPlaceholderText(t.passwordPh), { target: { value: 'Password1!' } });
+    fireEvent.change(screen.getByPlaceholderText(t.confirmPwPh), { target: { value: 'Password1!' } });
+    fireEvent.click(screen.getByRole('button', { name: t.signUp }));
+
+    // assert localized error is on the email field, not the raw English message
+    await waitFor(() => {
+      expect(screen.getByText(t.errAuthUserExists)).toBeInTheDocument();
+    });
+    expect(onAuthed).not.toHaveBeenCalled();
   });
 });
 
