@@ -104,7 +104,15 @@ export function AuthScreen({
   const [busy, setBusy] = useState(false);
 
   const mounted = useRef(true);
-  useEffect(() => () => { mounted.current = false; }, []);
+  // Reset the flag on every setup so React StrictMode's double-mount cycle
+  // doesn't leave us stuck in mounted=false forever (the previous cleanup
+  // would set it false and the next setup would never set it back to true).
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const set =
     (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) =>
