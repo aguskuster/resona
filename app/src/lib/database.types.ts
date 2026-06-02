@@ -1,3 +1,8 @@
+// ⚠️ HAND-WRITTEN stand-in mirroring supabase/migrations/0001_init.sql.
+// Replace via `supabase gen types typescript --linked > app/src/lib/database.types.ts`
+// once SUPABASE_ACCESS_TOKEN / CLI auth is configured. Do NOT edit manually after that
+// — the auto-generated file is the source of truth.
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export interface Database {
