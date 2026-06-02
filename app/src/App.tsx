@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import {
   BrowserRouter,
   Navigate,
@@ -29,9 +29,19 @@ function useScrollTopOnRouteChange() {
 
 function AuthRoute() {
   useScrollTopOnRouteChange();
-  const { lang, setLang } = useStore();
+  const { lang, setLang, user } = useStore();
   const nav = useNavigate();
   const t = RESONA_I18N[lang];
+  // Defer navigation until the store's onAuthStateChange listener has
+  // populated `user`. Otherwise Shell sees user=null and bounces back to /login.
+  const [pendingPath, setPendingPath] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (user && pendingPath) {
+      nav(pendingPath, { replace: true });
+      setPendingPath(null);
+    }
+  }, [user, pendingPath, nav]);
 
   return (
     <AuthScreen
@@ -39,7 +49,7 @@ function AuthRoute() {
       lang={lang}
       setLang={setLang}
       onAuthed={({ isNew }) => {
-        nav(isNew ? '/onboarding' : '/meetings', { replace: true });
+        setPendingPath(isNew ? '/onboarding' : '/meetings');
       }}
     />
   );
