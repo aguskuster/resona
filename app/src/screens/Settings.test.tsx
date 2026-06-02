@@ -37,7 +37,6 @@ function renderSettings(onUpdateUser = vi.fn()) {
     <ToastHost>
       <Settings
         t={t}
-        lang="es"
         user={mockUser}
         onUpdateUser={onUpdateUser}
         onBack={vi.fn()}
@@ -102,6 +101,13 @@ describe('Settings', () => {
     const saveButtons = screen.getAllByRole('button', { name: new RegExp(t.save) });
     fireEvent.click(saveButtons[0]);
 
+    // profiles.update should be called BEFORE auth.updateUser (safer ordering)
+    await waitFor(() => {
+      expect(supabase.from).toHaveBeenCalledWith('profiles');
+      expect(update).toHaveBeenCalledWith({ name: 'Jane Smith' });
+      expect(eq).toHaveBeenCalledWith('id', 'uid-1');
+    });
+
     await waitFor(() => {
       expect(supabase.auth.updateUser).toHaveBeenCalledWith({ email: 'new@example.com' });
     });
@@ -111,6 +117,21 @@ describe('Settings', () => {
         name: 'Jane Smith',
         email: 'new@example.com',
       });
+    });
+  });
+
+  it('personal_save_shows_email_verify_pending_when_email_changed', async () => {
+    renderSettings();
+
+    // Change email only (name stays the same)
+    const emailInput = screen.getByDisplayValue('jane@example.com');
+    fireEvent.change(emailInput, { target: { value: 'new@example.com' } });
+
+    const saveButtons = screen.getAllByRole('button', { name: new RegExp(t.save) });
+    fireEvent.click(saveButtons[0]);
+
+    await waitFor(() => {
+      expect(screen.getByText(t.emailVerifyPending)).toBeInTheDocument();
     });
   });
 

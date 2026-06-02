@@ -158,6 +158,7 @@ export interface Strings {
   deleteAccount: string;
   dangerZone: string;
   accountUpdated: string;
+  emailVerifyPending: string;
   pwUpdated: string;
   profileUpdated: string;
 }
@@ -329,6 +330,7 @@ export const RESONA_I18N: Record<Lang, Strings> = {
     deleteAccount: 'Eliminar cuenta',
     dangerZone: 'Zona de riesgo',
     accountUpdated: 'Datos actualizados',
+    emailVerifyPending: 'Te mandamos un link al nuevo email para confirmar el cambio.',
     pwUpdated: 'Contraseña actualizada',
     profileUpdated: 'Perfil actualizado',
   },
@@ -497,6 +499,7 @@ export const RESONA_I18N: Record<Lang, Strings> = {
     deleteAccount: 'Delete account',
     dangerZone: 'Danger zone',
     accountUpdated: 'Details updated',
+    emailVerifyPending: 'We sent a link to your new email to confirm the change.',
     pwUpdated: 'Password updated',
     profileUpdated: 'Profile updated',
   },

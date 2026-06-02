@@ -184,7 +184,6 @@ function SettingsRoute() {
     <Shell>
       <Settings
         t={t}
-        lang={lang}
         user={user}
         onUpdateUser={(p) => patchUser(p)}
         onBack={() => nav('/meetings')}

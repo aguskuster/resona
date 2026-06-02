@@ -42,7 +42,6 @@ export function Onboarding({
       const authUser = authData?.user;
       if (!authUser) {
         setError(t.errAuthGeneric);
-        setBusy(false);
         return;
       }
       const { error: upsertError } = await supabase.from('profiles').upsert({
@@ -54,12 +53,12 @@ export function Onboarding({
       });
       if (upsertError) {
         setError(t.errAuthGeneric);
-        setBusy(false);
         return;
       }
       onDone({ role, about });
     } catch {
       setError(t.errAuthGeneric);
+    } finally {
       setBusy(false);
     }
   };

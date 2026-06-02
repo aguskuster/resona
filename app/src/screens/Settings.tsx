@@ -8,7 +8,7 @@ import {
   useToast,
 } from '../ui';
 import { MicRecorder } from './MicRecorder';
-import type { Lang, User } from '../types';
+import type { User } from '../types';
 import type { Strings } from '../i18n';
 import { supabase } from '../lib/supabase';
 import { localizedAuthError } from '../lib/auth-errors';
@@ -21,7 +21,6 @@ export function Settings({
   onLogout,
 }: {
   t: Strings;
-  lang: Lang;
   user: User;
   onUpdateUser: (p: Partial<User>) => void;
   onBack: () => void;
@@ -47,30 +46,37 @@ export function Settings({
       const authUser = authData?.user;
       if (!authUser) {
         toast(t.errAuthGeneric);
-        setBusyPersonal(false);
         return;
       }
-      // If email changed, update auth email
+
+      // 1. Update name in profiles FIRST (lower-risk, no side effects if it fails)
+      if (name !== user.name) {
+        const { error: profileError } = await supabase
+          .from('profiles')
+          .update({ name })
+          .eq('id', authUser.id);
+        if (profileError) {
+          toast(t.errAuthGeneric);
+          return;
+        }
+      }
+
+      // 2. THEN update email (triggers verification email — only do this if name update succeeded)
+      let emailChanged = false;
       if (email !== user.email) {
         const { error: emailError } = await supabase.auth.updateUser({ email });
         if (emailError) {
           toast(t.errAuthGeneric);
-          setBusyPersonal(false);
+          // Note: name was already updated successfully; partial success is intentional
+          onUpdateUser({ name });
           return;
         }
+        emailChanged = true;
       }
-      // Always update name in profiles
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .update({ name })
-        .eq('id', authUser.id);
-      if (profileError) {
-        toast(t.errAuthGeneric);
-        setBusyPersonal(false);
-        return;
-      }
+
       onUpdateUser({ name, email });
-      toast(t.accountUpdated);
+      // If email changed, show a distinct message about verification
+      toast(emailChanged ? t.emailVerifyPending : t.accountUpdated);
     } catch {
       toast(t.errAuthGeneric);
     } finally {
@@ -86,7 +92,6 @@ export function Settings({
       const authUser = authData?.user;
       if (!authUser) {
         toast(t.errAuthGeneric);
-        setBusyProfile(false);
         return;
       }
       const { error: profileError } = await supabase
@@ -95,7 +100,6 @@ export function Settings({
         .eq('id', authUser.id);
       if (profileError) {
         toast(t.errAuthGeneric);
-        setBusyProfile(false);
         return;
       }
       onUpdateUser({ profile: { role, about } });
@@ -114,7 +118,6 @@ export function Settings({
       const { error } = await supabase.auth.updateUser({ password: pw.next });
       if (error) {
         toast(localizedAuthError(error, t));
-        setBusyPw(false);
         return;
       }
       setPw({ cur: '', next: '' });
