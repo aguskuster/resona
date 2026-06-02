@@ -29,6 +29,8 @@ describe('rowToMeeting', () => {
     expect(reconstructed.transcript).toEqual(m.transcript);
     expect(reconstructed.sentiment).toBe(m.sentiment);
     expect(reconstructed.durSecs).toBe(m.durSecs);
+    expect(reconstructed.status).toBe('done');  // seed meetings default to done in rowToMeeting
+    expect(reconstructed.statusStep).toBe(4);
   });
 
   it('defaults nullable text fields to empty string', () => {
@@ -158,6 +160,47 @@ describe('rowToMeeting', () => {
     };
     const m = rowToMeeting(row as any);
     expect(m.sentiment).toBe('neu');
+  });
+});
+
+describe('rowToMeeting — status fields', () => {
+  it('preserves processing status fields from row', () => {
+    const m = rowToMeeting({
+      id: 'x',
+      owner: 'uid',
+      status: 'transcribing' as const,
+      status_step: 2,
+      error_msg: null,
+      audio_path: null,
+      duration_secs: null,
+      duration: null,
+      title_es: null,
+      title_en: null,
+      summary_es: null,
+      summary_en: null,
+      key_points_es: null,
+      key_points_en: null,
+      next_steps_es: null,
+      next_steps_en: null,
+      tags_es: null,
+      tags_en: null,
+      transcript_es: null,
+      transcript_en: null,
+      sentiment: null,
+      meeting_date: null,
+      client_name: null,
+      client_company: null,
+      client_role: null,
+      client_email: null,
+      client_phone: null,
+      context: null,
+      loaded: '2026-01-01',
+      is_new: false,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    } as any);
+    expect(m.status).toBe('transcribing');
+    expect(m.statusStep).toBe(2);
   });
 });
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { supabase } from '../lib/supabase';
 import {
   Avatar,
   Button,
@@ -15,6 +16,9 @@ import type { Strings } from '../i18n';
 import { formatDate, relativeDay } from '../utils';
 import { Reveal } from './Reveal';
 import { exportDoc, exportExcel, fichaToText } from './exports';
+
+// statusStep 0..4 → i18n key for the current sub-step label
+const PROC_STEP_LABELS = ['nmStep1', 'nmStep1', 'nmStep2', 'nmStep3', 'nmStep4'] as const;
 
 function SentimentPicker({
   value,
@@ -119,7 +123,27 @@ export function Ficha({
   const [newTag, setNewTag] = useState('');
   const [addingTag, setAddingTag] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const m = meeting;
+
+  const isProcessing = m.status && m.status !== 'done' && m.status !== 'error';
+  const isError = m.status === 'error';
+
+  const handleRetry = async () => {
+    if (retrying) return;
+    setRetrying(true);
+    // Optimistic local update — clear error UI immediately
+    patch({ status: 'pending', statusStep: 0, errorMsg: null });
+    const { error } = await supabase.functions.invoke('process-meeting', {
+      body: { meeting_id: m.id },
+    });
+    setRetrying(false);
+    if (error) {
+      toast(t.errAuthGeneric);
+      // Roll back optimistic state — show the original error again
+      patch({ status: 'error', errorMsg: error.message });
+    }
+  };
   const expRef = useRef<HTMLDivElement | null>(null);
   const moreRef = useRef<HTMLDivElement | null>(null);
   const tagRef = useRef<HTMLSpanElement | null>(null);
@@ -278,7 +302,54 @@ export function Ficha({
         </div>
       </div>
 
-      <div className="ficha">
+      {isProcessing && (
+        <Card className="reveal" style={{ marginBottom: 18, padding: 22 }}>
+          <div className="row" style={{ gap: 14 }}>
+            <Icon name="loader" className="spin" size={22} style={{ color: 'var(--accent)' }} />
+            <div className="col" style={{ gap: 4 }}>
+              <div className="h3">{t.nmProcessing}</div>
+              <div className="muted" style={{ fontSize: 13.5 }}>
+                {t[PROC_STEP_LABELS[m.statusStep ?? 1]]}
+              </div>
+            </div>
+          </div>
+          <div className="pbar" style={{ marginTop: 16 }}>
+            <i style={{ width: `${((m.statusStep ?? 0) / 4) * 100}%` }} />
+          </div>
+        </Card>
+      )}
+
+      {isError && (
+        <Card className="reveal" style={{ marginBottom: 18, padding: 22, borderColor: 'color-mix(in oklab, var(--danger) 35%, var(--line))' }}>
+          <div className="row" style={{ gap: 14, alignItems: 'flex-start' }}>
+            <div style={{
+              width: 44, height: 44, borderRadius: 14,
+              background: 'var(--warn-bg)', color: 'var(--warn)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              flexShrink: 0,
+            }}>
+              <Icon name="alert" size={22} />
+            </div>
+            <div className="col" style={{ gap: 6, flex: 1 }}>
+              <div className="h3">{t.nmErrTitle}</div>
+              <div className="muted" style={{ fontSize: 13.5, lineHeight: 1.5 }}>
+                {m.errorMsg || t.nmErrSub}
+              </div>
+            </div>
+            <Button
+              variant="primary"
+              size="sm"
+              icon="refresh"
+              disabled={retrying}
+              onClick={handleRetry}
+            >
+              {t.nmRetry}
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      <div className="ficha" style={{ opacity: isProcessing ? 0.55 : 1, pointerEvents: isProcessing ? 'none' : 'auto' }}>
         <div className="ficha-main">
           <Reveal i={0}>
             <Card>

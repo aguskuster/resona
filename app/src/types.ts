@@ -1,5 +1,12 @@
 export type Lang = 'es' | 'en';
 
+export type MeetingStatus =
+  | 'pending'
+  | 'transcribing'
+  | 'extracting'
+  | 'done'
+  | 'error';
+
 export type Sentiment = 'pos' | 'neu' | 'warn';
 
 export interface Bilingual<T> {
@@ -38,6 +45,9 @@ export interface Meeting {
   transcript: Bilingual<TranscriptLine[]>;
   isNew?: boolean;
   audioOriginal?: string;
+  status?: MeetingStatus;
+  statusStep?: number;     // 0..4
+  errorMsg?: string | null;
 }
 
 export interface UserProfile {

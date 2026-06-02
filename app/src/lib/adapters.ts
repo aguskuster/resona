@@ -1,4 +1,4 @@
-import type { Meeting, Sentiment, NextStep, TranscriptLine } from '../types';
+import type { Meeting, MeetingStatus, Sentiment, NextStep, TranscriptLine } from '../types';
 import type { Database, Json } from './database.types';
 
 type MeetingRow = Database['public']['Tables']['meetings']['Row'];
@@ -81,6 +81,9 @@ export function rowToMeeting(row: MeetingRow): Meeting {
     },
     isNew: row.is_new,
     audioOriginal: row.audio_path ?? undefined,
+    status: (row.status as MeetingStatus) ?? 'done',  // legacy seed meetings without status default to done
+    statusStep: row.status_step ?? 4,
+    errorMsg: row.error_msg ?? null,
   };
 }
 
@@ -92,8 +95,9 @@ export function meetingToRow(m: Meeting, ownerUid: string): MeetingInsert {
   return {
     id: m.id,
     owner: ownerUid,
-    status: 'done',
-    status_step: 4,
+    status: m.status ?? 'pending',
+    status_step: m.statusStep ?? 0,
+    error_msg: m.errorMsg ?? null,
     audio_path: m.audioOriginal ?? null,
     duration_secs: m.durSecs,
     duration: m.duration,
@@ -179,6 +183,15 @@ export function meetingChangesToRow(changes: Partial<Meeting>): MeetingUpdate {
   }
   if ('audioOriginal' in changes) {
     row.audio_path = changes.audioOriginal ?? null;
+  }
+  if ('status' in changes && changes.status !== undefined) {
+    row.status = changes.status;
+  }
+  if ('statusStep' in changes && changes.statusStep !== undefined) {
+    row.status_step = changes.statusStep;
+  }
+  if ('errorMsg' in changes) {
+    row.error_msg = changes.errorMsg ?? null;
   }
 
   return row;
