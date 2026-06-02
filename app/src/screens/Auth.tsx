@@ -11,6 +11,7 @@ import { LangToggle } from './LangToggle';
 import { pwScore, validEmail } from '../utils';
 import type { Lang } from '../types';
 import type { Strings } from '../i18n';
+import { supabase } from '../lib/supabase';
 
 interface AuthedPayload {
   name: string;
@@ -104,7 +105,7 @@ export function AuthScreen({
     (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) =>
       setF((s) => ({ ...s, [k]: e.target.value }));
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     const er: Record<string, string> = {};
     if (mode === 'register' && !f.name.trim()) er.name = t.errName;
@@ -117,18 +118,61 @@ export function AuthScreen({
     setErr(er);
     if (Object.keys(er).length) return;
     setBusy(true);
-    setTimeout(() => {
-      setBusy(false);
+    try {
       if (mode === 'recover') {
+        const { error } = await supabase.auth.resetPasswordForEmail(f.email);
+        setBusy(false);
+        if (error) {
+          setErr({ email: error.message });
+          return;
+        }
         setMode('sent');
         return;
       }
-      onAuthed({
-        name: f.name || f.email.split('@')[0],
-        email: f.email,
-        isNew: mode === 'register',
-      });
-    }, 720);
+
+      if (mode === 'login') {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: f.email,
+          password: f.pw,
+        });
+        setBusy(false);
+        if (error) {
+          setErr({ pw: error.message });
+          return;
+        }
+        onAuthed({
+          name: data.user?.user_metadata?.name || f.email.split('@')[0],
+          email: f.email,
+          isNew: false,
+        });
+        return;
+      }
+
+      if (mode === 'register') {
+        const { data, error } = await supabase.auth.signUp({
+          email: f.email,
+          password: f.pw,
+          options: { data: { name: f.name } },
+        });
+        setBusy(false);
+        if (error) {
+          const isEmailError =
+            error.message.toLowerCase().includes('already') ||
+            error.message.toLowerCase().includes('email');
+          setErr({ [isEmailError ? 'email' : 'pw']: error.message });
+          return;
+        }
+        onAuthed({
+          name: f.name || data.user?.user_metadata?.name || f.email.split('@')[0],
+          email: f.email,
+          isNew: true,
+        });
+        return;
+      }
+    } catch (err) {
+      setBusy(false);
+      setErr({ pw: err instanceof Error ? err.message : 'Unexpected error' });
+    }
   };
 
   const switchMode = (m: Mode) => {
@@ -281,11 +325,7 @@ export function AuthScreen({
                     className="btn-block"
                     icon="google"
                     onClick={() =>
-                      onAuthed({
-                        name: 'Alex Rivera',
-                        email: 'alex@gmail.com',
-                        isNew: mode === 'register',
-                      })
+                      supabase.auth.signInWithOAuth({ provider: 'google' })
                     }
                   >
                     {t.continueGoogle}
