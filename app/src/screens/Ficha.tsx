@@ -11,7 +11,7 @@ import {
   useToast,
 } from '../ui';
 import type { IconName } from '../ui';
-import type { Lang, Meeting, Sentiment as SentimentValue } from '../types';
+import type { Lang, Meeting, Sentiment as SentimentValue, ProcessingLogEntry } from '../types';
 import type { Strings } from '../i18n';
 import { formatDate, relativeDay } from '../utils';
 import { Reveal } from './Reveal';
@@ -120,6 +120,7 @@ export function Ficha({
   const [exportMenu, setExportMenu] = useState(false);
   const [moreMenu, setMoreMenu] = useState(false);
   const [showTr, setShowTr] = useState(false);
+  const [showLogs, setShowLogs] = useState(false);
   const [newTag, setNewTag] = useState('');
   const [addingTag, setAddingTag] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
@@ -472,7 +473,26 @@ export function Ficha({
             </Card>
           </Reveal>
 
-          <Reveal i={4}>
+          {(m.processingLog?.length ?? 0) > 0 && (
+            <Reveal i={4}>
+              <Card>
+                <button className="tr-toggle" onClick={() => setShowLogs(s => !s)}>
+                  <span className="h3">{t.logsTitle}</span>
+                  <span className="chip">
+                    {showLogs ? t.logsHide : t.logsShow}{' '}
+                    <Icon name={showLogs ? 'chevdown' : 'chevright'} size={15} />
+                  </span>
+                </button>
+                {showLogs && (
+                  <div className="reveal" style={{ marginTop: 14 }}>
+                    <ProcessingLogTimeline entries={m.processingLog ?? []} t={t} />
+                  </div>
+                )}
+              </Card>
+            </Reveal>
+          )}
+
+          <Reveal i={5}>
             <Card>
               <button
                 className="tr-toggle"
@@ -696,6 +716,94 @@ export function Ficha({
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Processing log helpers
+// ---------------------------------------------------------------------------
+
+const STEP_LABELS: Record<string, keyof Strings> = {
+  started: 'logStepStarted',
+  meeting_loaded: 'logStepMeetingLoaded',
+  audio_downloaded: 'logStepAudioDownloaded',
+  whisper_done: 'logStepWhisperDone',
+  transcript_persisted: 'logStepTranscriptPersisted',
+  claude_done: 'logStepClaudeDone',
+  persisted: 'logStepPersisted',
+  error: 'logStepError',
+};
+
+function formatMs(ms: number): string {
+  if (ms < 1000) return `${ms}ms`;
+  return `${(ms / 1000).toFixed(1)}s`;
+}
+
+function ProcessingLogTimeline({
+  entries,
+  t,
+}: {
+  entries: ProcessingLogEntry[];
+  t: Strings;
+}) {
+  if (entries.length === 0) {
+    return <div className="muted" style={{ fontSize: 14 }}>{t.logsEmpty}</div>;
+  }
+
+  const totalMs = entries[entries.length - 1].ms_from_start;
+
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      {entries.map((e, i) => {
+        const labelKey = STEP_LABELS[e.step];
+        const label = labelKey ? t[labelKey] : e.step;
+        const prevMs = i > 0 ? entries[i - 1].ms_from_start : 0;
+        const delta = e.ms_from_start - prevMs;
+        return (
+          <div key={i} className="row" style={{ gap: 12, fontSize: 13.5, alignItems: 'baseline' }}>
+            <span
+              className="mono tnum"
+              style={{ minWidth: 64, color: 'var(--ink-2)', fontWeight: 600 }}
+            >
+              {formatMs(e.ms_from_start)}
+            </span>
+            <span style={{ flex: 1, fontWeight: 600 }}>{String(label)}</span>
+            {i > 0 && delta > 50 && (
+              <span
+                className="chip mono"
+                style={{
+                  background: delta > 5000 ? 'var(--warn-bg)' : 'var(--bg-2)',
+                  color: delta > 5000 ? 'var(--warn)' : 'var(--ink-2)',
+                  fontSize: 11.5,
+                  height: 22,
+                }}
+              >
+                +{formatMs(delta)}
+              </span>
+            )}
+            {e.detail && (
+              <span className="faint mono" style={{ fontSize: 11.5 }}>
+                {Object.entries(e.detail)
+                  .map(([k, v]) => `${k}=${typeof v === 'number' && k === 'ms' ? formatMs(v) : v}`)
+                  .join(' · ')}
+              </span>
+            )}
+          </div>
+        );
+      })}
+      <div
+        className="row between"
+        style={{
+          borderTop: '1px solid var(--line)',
+          paddingTop: 10,
+          marginTop: 6,
+          fontWeight: 700,
+        }}
+      >
+        <span>{t.logsTotal}</span>
+        <span className="mono tnum">{formatMs(totalMs)}</span>
+      </div>
     </div>
   );
 }

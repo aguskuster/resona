@@ -1,4 +1,4 @@
-import type { Meeting, MeetingStatus, Sentiment, NextStep, TranscriptLine } from '../types';
+import type { Meeting, MeetingStatus, Sentiment, NextStep, TranscriptLine, ProcessingLogEntry } from '../types';
 import type { Database, Json } from './database.types';
 
 type MeetingRow = Database['public']['Tables']['meetings']['Row'];
@@ -84,6 +84,7 @@ export function rowToMeeting(row: MeetingRow): Meeting {
     status: (row.status as MeetingStatus) ?? 'done',  // legacy seed meetings without status default to done
     statusStep: row.status_step ?? 4,
     errorMsg: row.error_msg ?? null,
+    processingLog: Array.isArray(row.processing_log) ? row.processing_log as unknown as ProcessingLogEntry[] : [],
   };
 }
 
@@ -122,6 +123,7 @@ export function meetingToRow(m: Meeting, ownerUid: string): MeetingInsert {
     client_phone: m.client.phone,
     loaded: m.loaded,
     is_new: m.isNew ?? false,
+    processing_log: [] as unknown as Json,
   };
 }
 
@@ -192,6 +194,9 @@ export function meetingChangesToRow(changes: Partial<Meeting>): MeetingUpdate {
   }
   if ('errorMsg' in changes) {
     row.error_msg = changes.errorMsg ?? null;
+  }
+  if ('processingLog' in changes && changes.processingLog !== undefined) {
+    row.processing_log = changes.processingLog as unknown as Json;
   }
 
   return row;

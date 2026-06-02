@@ -29,6 +29,13 @@ export interface NextStep {
 
 export type TranscriptLine = [string, string];
 
+export interface ProcessingLogEntry {
+  step: string;
+  at: string;
+  ms_from_start: number;
+  detail?: Record<string, unknown>;
+}
+
 export interface Meeting {
   id: string;
   sentiment: Sentiment;
@@ -48,6 +55,7 @@ export interface Meeting {
   status?: MeetingStatus;
   statusStep?: number;     // 0..4
   errorMsg?: string | null;
+  processingLog?: ProcessingLogEntry[];
 }
 
 export interface UserProfile {

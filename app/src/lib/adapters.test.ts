@@ -31,6 +31,7 @@ describe('rowToMeeting', () => {
     expect(reconstructed.durSecs).toBe(m.durSecs);
     expect(reconstructed.status).toBe('done');  // seed meetings default to done in rowToMeeting
     expect(reconstructed.statusStep).toBe(4);
+    expect(Array.isArray(reconstructed.processingLog)).toBe(true);
   });
 
   it('defaults nullable text fields to empty string', () => {

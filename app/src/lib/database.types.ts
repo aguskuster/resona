@@ -70,6 +70,7 @@ export interface Database {
           context: string | null;
           loaded: string;
           is_new: boolean;
+          processing_log: Json;
           created_at: string;
           updated_at: string;
         };
@@ -104,6 +105,7 @@ export interface Database {
           context?: string | null;
           loaded?: string;
           is_new?: boolean;
+          processing_log?: Json;
           created_at?: string;
           updated_at?: string;
         };
@@ -138,6 +140,7 @@ export interface Database {
           context?: string | null;
           loaded?: string;
           is_new?: boolean;
+          processing_log?: Json;
           created_at?: string;
           updated_at?: string;
         };

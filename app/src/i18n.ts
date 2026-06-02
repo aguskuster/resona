@@ -144,6 +144,20 @@ export interface Strings {
   sentNeu: string;
   sentWarn: string;
 
+  logsTitle: string;
+  logsShow: string;
+  logsHide: string;
+  logsEmpty: string;
+  logsTotal: string;
+  logStepStarted: string;
+  logStepMeetingLoaded: string;
+  logStepAudioDownloaded: string;
+  logStepWhisperDone: string;
+  logStepTranscriptPersisted: string;
+  logStepClaudeDone: string;
+  logStepPersisted: string;
+  logStepError: string;
+
   settings: string;
   personal: string;
   changePw: string;
@@ -315,6 +329,20 @@ export const RESONA_I18N: Record<Lang, Strings> = {
     sentNeu: 'Neutral',
     sentWarn: 'Necesita seguimiento',
 
+    logsTitle: 'Logs de procesamiento',
+    logsShow: 'Ver logs',
+    logsHide: 'Ocultar logs',
+    logsEmpty: 'Sin logs todavía.',
+    logsTotal: 'Total',
+    logStepStarted: 'Pipeline iniciado',
+    logStepMeetingLoaded: 'Reunión cargada',
+    logStepAudioDownloaded: 'Audio descargado',
+    logStepWhisperDone: 'Transcripción completa',
+    logStepTranscriptPersisted: 'Transcripción guardada',
+    logStepClaudeDone: 'Extracción completa',
+    logStepPersisted: 'Resultado persistido',
+    logStepError: 'Error',
+
     settings: 'Cuenta y ajustes',
     personal: 'Datos personales',
     changePw: 'Cambiar contraseña',
@@ -483,6 +511,20 @@ export const RESONA_I18N: Record<Lang, Strings> = {
     sentPos: 'Positive',
     sentNeu: 'Neutral',
     sentWarn: 'Needs follow-up',
+
+    logsTitle: 'Processing logs',
+    logsShow: 'Show logs',
+    logsHide: 'Hide logs',
+    logsEmpty: 'No logs yet.',
+    logsTotal: 'Total',
+    logStepStarted: 'Pipeline started',
+    logStepMeetingLoaded: 'Meeting loaded',
+    logStepAudioDownloaded: 'Audio downloaded',
+    logStepWhisperDone: 'Transcription complete',
+    logStepTranscriptPersisted: 'Transcript saved',
+    logStepClaudeDone: 'Extraction complete',
+    logStepPersisted: 'Result persisted',
+    logStepError: 'Error',
 
     settings: 'Account & settings',
     personal: 'Personal details',
