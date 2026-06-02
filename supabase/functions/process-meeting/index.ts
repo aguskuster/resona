@@ -1,6 +1,7 @@
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { transcribe } from './whisper.ts';
+import { extractFicha } from './extract.ts';
 import { corsHeaders } from '../_shared/cors.ts';
 
 interface RequestBody {
@@ -72,16 +73,73 @@ Deno.serve(async (req) => {
     const filename = meeting.audio_path.split('/').pop() || 'audio.mp3';
     const result = await transcribe(audioBlob, filename);
 
-    // 5. Build a simple transcript: one line per segment, no speaker label yet
-    //    (Phase 3 will replace with Claude-structured bilingual transcripts)
-    const transcript = result.segments.map((s) => ['', s.text.trim()]);
+    // 5. Build raw transcript fallback (no speaker labels yet)
+    const whisperText = result.text || result.segments.map((s) => s.text.trim()).join(' ');
+    const transcriptFallback = result.segments.map((s) => ['', s.text.trim()]);
 
-    // 6. Persist + advance status
-    //    For now both _es and _en hold the same transcript (Whisper detected
-    //    one language; Claude in Phase 3 will produce true bilingual versions)
+    // 6. step 2: extracting — persist raw transcript NOW so it survives Claude failure
     await supa.from('meetings').update({
-      transcript_es: transcript,
-      transcript_en: transcript,
+      status: 'extracting',
+      status_step: 2,
+      // persist raw Whisper transcript immediately; Claude will overwrite with
+      // labelled bilingual version if it succeeds
+      transcript_es: transcriptFallback,
+      transcript_en: transcriptFallback,
+    }).eq('id', meetingId);
+
+    // 7. Fetch user profile for the meeting owner
+    const { data: profile, error: profErr } = await supa
+      .from('profiles')
+      .select('name, role, about')
+      .eq('id', meeting.owner)
+      .maybeSingle();
+
+    if (profErr) {
+      console.error('[process-meeting] profile fetch failed', profErr);
+    }
+
+    // 8. Fetch the meeting's user-provided context
+    const { data: meetingFull } = await supa
+      .from('meetings')
+      .select('context')
+      .eq('id', meetingId)
+      .single();
+
+    // 9. Call Claude extraction
+    const ficha = await extractFicha({
+      transcript: whisperText,
+      userProfile: {
+        name: profile?.name ?? '',
+        role: profile?.role ?? '',
+        about: profile?.about ?? '',
+      },
+      context: meetingFull?.context ?? '',
+    });
+
+    // 10. step 3 — "armando puntos clave / generando tags" — quick step before final persist
+    await supa.from('meetings').update({ status_step: 3 }).eq('id', meetingId);
+
+    // 11. Persist all extracted fields + final status
+    await supa.from('meetings').update({
+      title_es: ficha.title.es,
+      title_en: ficha.title.en,
+      summary_es: ficha.summary.es,
+      summary_en: ficha.summary.en,
+      key_points_es: ficha.key_points.es,
+      key_points_en: ficha.key_points.en,
+      next_steps_es: ficha.next_steps.es,
+      next_steps_en: ficha.next_steps.en,
+      tags_es: ficha.tags.es,
+      tags_en: ficha.tags.en,
+      transcript_es: ficha.transcript.es,
+      transcript_en: ficha.transcript.en,
+      client_name: ficha.client.name,
+      client_company: ficha.client.company,
+      client_role: ficha.client.role,
+      client_email: ficha.client.email,
+      client_phone: ficha.client.phone,
+      sentiment: ficha.sentiment,
+      meeting_date: ficha.meeting_date,
       status: 'done',
       status_step: 4,
     }).eq('id', meetingId);
