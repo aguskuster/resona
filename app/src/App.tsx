@@ -18,7 +18,7 @@ import { Dashboard } from './screens/Dashboard';
 import { NewMeeting } from './screens/NewMeeting';
 import { Ficha } from './screens/Ficha';
 import { Settings } from './screens/Settings';
-import type { User, UserProfile } from './types';
+import type { UserProfile } from './types';
 
 function useScrollTopOnRouteChange() {
   const loc = useLocation();
@@ -29,7 +29,7 @@ function useScrollTopOnRouteChange() {
 
 function AuthRoute() {
   useScrollTopOnRouteChange();
-  const { lang, setLang, setUser } = useStore();
+  const { lang, setLang } = useStore();
   const nav = useNavigate();
   const t = RESONA_I18N[lang];
 
@@ -38,9 +38,7 @@ function AuthRoute() {
       t={t}
       lang={lang}
       setLang={setLang}
-      onAuthed={({ name, email, isNew }) => {
-        const next: User = { name, email, profile: { role: '', about: '' } };
-        setUser(next);
+      onAuthed={({ isNew }) => {
         nav(isNew ? '/onboarding' : '/meetings', { replace: true });
       }}
     />
@@ -71,16 +69,16 @@ function OnboardingRoute() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   useScrollTopOnRouteChange();
-  const { lang, setLang, user, logout } = useStore();
+  const { lang, setLang, user, loading, logout } = useStore();
   const nav = useNavigate();
   const t = RESONA_I18N[lang];
 
+  if (loading) return null;
   if (!user) return <Navigate to="/login" replace />;
 
   const onNav = (cmd: NavCommand) => {
     if ('logout' in cmd) {
-      logout();
-      nav('/login', { replace: true });
+      logout().then(() => nav('/login', { replace: true }));
       return;
     }
     if (cmd.screen === 'dash') nav('/meetings');
@@ -137,9 +135,9 @@ function NewMeetingRoute() {
         t={t}
         lang={lang}
         onCancel={() => nav('/meetings')}
-        onDone={(m) => {
-          addMeeting(m);
-          nav(`/meetings/${m.id}`, { replace: true });
+        onDone={async (m) => {
+          const inserted = await addMeeting(m);
+          nav(`/meetings/${inserted.id}`, { replace: true });
         }}
       />
     </Shell>
@@ -190,8 +188,8 @@ function SettingsRoute() {
         user={user}
         onUpdateUser={(p) => patchUser(p)}
         onBack={() => nav('/meetings')}
-        onLogout={() => {
-          logout();
+        onLogout={async () => {
+          await logout();
           nav('/login', { replace: true });
         }}
       />
