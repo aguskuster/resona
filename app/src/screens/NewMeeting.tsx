@@ -60,7 +60,8 @@ export function NewMeeting({
   const fakeSize = (b: number) => (b / 1024 / 1024).toFixed(1) + ' MB';
 
   const buildMeeting = (): Meeting => {
-    const id = 'new-' + Date.now();
+    // Real UUID — Postgres schema requires `id uuid`, and meetingToRow passes it through.
+    const id = crypto.randomUUID();
     const durSecs = file?.durSecs ?? 1800;
     return {
       id,

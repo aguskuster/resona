@@ -221,7 +221,7 @@ textarea.ie-input { resize: none; width: 100%; line-height: inherit; }
 /* =========================================================
    Audio waveform (live + processing)
    ========================================================= */
-.wave { display: flex; align-items: center; gap: 3px; height: 56px; }
+.wave { display: flex; align-items: center; justify-content: center; gap: 3px; height: 56px; }
 .wave .bar {
   width: 4px; border-radius: 999px; flex-shrink: 0;
   background: var(--accent);
@@ -413,10 +413,25 @@ textarea.ie-input { resize: none; width: 100%; line-height: inherit; }
 .psteps { display: flex; flex-direction: column; gap: 4px; }
 .pstep { display: flex; align-items: center; gap: 14px; padding: 13px 4px; opacity: .45; transition: opacity .4s; }
 .pstep.active, .pstep.done { opacity: 1; }
-.pstep .pst-ic { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line-2); display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--ink-3); transition: .3s; }
-.pstep.active .pst-ic { border-color: var(--accent); color: var(--accent); }
-.pstep.done .pst-ic { border-color: var(--accent); background: var(--accent); color: #fff; }
-.pstep .pst-ic svg { width: 15px; height: 15px; }
+.pstep .pst-ic {
+  width: 30px; height: 30px; border-radius: 50%;
+  border: 2px solid var(--line-2);
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  color: var(--ink-3);
+  transition: background .35s var(--ease), border-color .35s var(--ease), color .35s var(--ease), box-shadow .35s var(--ease), transform .35s var(--ease);
+}
+.pstep.active .pst-ic {
+  border-color: var(--accent); color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+.pstep.done .pst-ic {
+  border-color: var(--accent);
+  background: linear-gradient(135deg, var(--accent), color-mix(in oklab, var(--accent) 70%, var(--accent-2)));
+  color: #fff;
+  box-shadow: 0 4px 14px -4px color-mix(in oklab, var(--accent) 70%, transparent);
+  transform: scale(1.04);
+}
+.pstep .pst-ic svg { width: 15px; height: 15px; stroke-width: 2.6; }
 .pstep .pst-t { font-size: 14.5px; font-weight: 650; }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }

@@ -147,13 +147,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let unsub: () => void = () => {};
     let channelCleanup: () => void = () => {};
+    let cancelled = false;
 
     (async () => {
       const {
         data: { session },
       } = await supabase.auth.getSession();
+      if (cancelled) return;
       if (session) {
         await hydrate(session.user.id);
+        if (cancelled) return;
         channelCleanup = subscribeRealtime(session.user.id);
       }
       setLoading(false);
@@ -164,11 +167,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           // and would needlessly re-fetch profile + all meetings, plus
           // leave the realtime channel down during the round-trip.
           if (event !== 'SIGNED_IN' && event !== 'SIGNED_OUT') return;
+          if (cancelled) return;
 
           channelCleanup();
           channelCleanup = () => {};
           if (s) {
             await hydrate(s.user.id);
+            if (cancelled) return;
             channelCleanup = subscribeRealtime(s.user.id);
           } else {
             setUserState(null);
@@ -180,6 +185,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     })();
 
     return () => {
+      cancelled = true;
       channelCleanup();
       unsub();
     };
