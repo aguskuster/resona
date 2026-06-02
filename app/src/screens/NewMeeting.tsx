@@ -123,6 +123,13 @@ export function NewMeeting({
         .subscribe();
 
       channelRef.current = channel;
+
+      // Fire-and-forget: errors are surfaced via the meeting row's status='error'
+      supabase.functions.invoke('process-meeting', {
+        body: { meeting_id: row.id },
+      }).then(({ error }) => {
+        if (error) console.error('[process-meeting] invoke failed', error);
+      });
     } catch {
       setPhase('error');
     }
