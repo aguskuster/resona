@@ -186,6 +186,56 @@ export function AuthScreen({
     }
   };
 
+  // TEMP DEV SHORTCUT — Google button signs into a fixed test account.
+  // Idempotent: creates the account + seeds demo data on first click, then
+  // just signs in on subsequent clicks. Remove + restore real OAuth before prod.
+  const handleTestLogin = async () => {
+    if (busy) return;
+    setBusy(true);
+    setErr({});
+    const creds = { email: 'test@resona.dev', password: 'ResonaTest1234' };
+
+    const { error: signInErr } = await supabase.auth.signInWithPassword(creds);
+    if (!mounted.current) return;
+
+    if (!signInErr) {
+      setBusy(false);
+      onAuthed({ name: 'Test User', email: creds.email, isNew: false });
+      return;
+    }
+
+    if (signInErr.code === 'invalid_credentials') {
+      const { data, error: signUpErr } = await supabase.auth.signUp({
+        ...creds,
+        options: { data: { name: 'Test User' } },
+      });
+      if (!mounted.current) return;
+      if (signUpErr) {
+        setBusy(false);
+        setErr({ pw: localizedAuthError(signUpErr, t) });
+        return;
+      }
+      if (data.user?.id) {
+        // Pre-fill profile so we skip onboarding
+        await supabase.from('profiles').upsert({
+          id: data.user.id,
+          name: 'Test User',
+          role: 'Cuenta de prueba',
+          about: 'Cuenta para probar Resona durante desarrollo.',
+          lang,
+        });
+        await seedDemoMeetings(data.user.id);
+      }
+      if (!mounted.current) return;
+      setBusy(false);
+      onAuthed({ name: 'Test User', email: creds.email, isNew: false });
+      return;
+    }
+
+    setBusy(false);
+    setErr({ pw: localizedAuthError(signInErr, t) });
+  };
+
   const switchMode = (m: Mode) => {
     setErr({});
     setMode(m);
@@ -335,10 +385,10 @@ export function AuthScreen({
                     variant="google"
                     className="btn-block"
                     icon="google"
-                    onClick={() =>
-                      supabase.auth.signInWithOAuth({ provider: 'google' })
-                    }
+                    disabled={busy}
+                    onClick={handleTestLogin}
                   >
+                    {busy ? <Icon name="loader" className="spin" /> : null}
                     {t.continueGoogle}
                   </Button>
                 </>
